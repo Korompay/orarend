@@ -2,7 +2,7 @@
 // The search itself runs in worker.js (solver.js); this file only does the UI.
 import { loadData, DEFAULT_WEIGHTS, DEFAULT_SETTINGS, EVERY_WEEK, ODD, toHHMM } from "./solver.js";
 import { parseInputFile } from "./har.js";
-import { bookmarkletHref } from "./bookmarklet.js";
+import { bookmarkletHref, isNeptunOrigin } from "./bookmarklet.js";
 
 const DAY_LABELS = ["Hétfő", "Kedd", "Szerda", "Csütörtök", "Péntek", "Szombat", "Vasárnap"];
 const DAY_SHORT = ["H", "K", "Sze", "Cs", "P", "Szo", "V"];
@@ -687,21 +687,11 @@ bookmarkletLink.addEventListener("click", (e) => {
   hint.textContent = "Ne itt kattints rá: húzd fel a könyvjelzősávba, és a Neptun Tárgyfelvétel oldalán használd.";
 });
 
-// Only these hosts may send data in. Add another university's Neptun host here to support it.
-const NEPTUN_HOSTS = new Set(["neptun.bme.hu"]);
-
-/** Only accept data from a real Neptun page over https. */
-function fromNeptun(origin) {
-  try {
-    const url = new URL(origin);
-    return url.protocol === "https:" && NEPTUN_HOSTS.has(url.hostname);
-  } catch {
-    return false;
-  }
-}
-
+// Only accept data from a known Neptun host (NEPTUN_HOSTS), and only from the window that opened
+// this page (the Neptun tab where the bookmarklet runs).
 window.addEventListener("message", (e) => {
-  if (!fromNeptun(e.origin) || e.data?.type !== "orarend-import") return;
+  if (!isNeptunOrigin(e.origin) || !window.opener || e.source !== window.opener) return;
+  if (e.data?.type !== "orarend-import") return;
   const subjects = e.data.subjects;
   if (!Array.isArray(subjects) || subjects.length === 0 || !subjects.every((s) => Array.isArray(s?.data?.data))) return;
   importDone = true;
